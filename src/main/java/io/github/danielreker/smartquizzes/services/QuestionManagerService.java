@@ -4,7 +4,6 @@ import io.github.danielreker.smartquizzes.dao.entities.questions.QuestionEntity;
 import io.github.danielreker.smartquizzes.model.QuestionType;
 import io.github.danielreker.smartquizzes.services.question.QuestionService;
 import io.github.danielreker.smartquizzes.web.dtos.questions.QuestionDto;
-import io.github.danielreker.smartquizzes.web.dtos.stats.QuestionStatsDto;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,10 +14,10 @@ import java.util.stream.Collectors;
 @Service
 public class QuestionManagerService {
 
-    private final Map<QuestionType, QuestionService<?, ?>> questionServices;
+    private final Map<QuestionType, QuestionService<?>> questionServices;
 
 
-    public QuestionManagerService(List<QuestionService<?, ?>> questionServices) {
+    public QuestionManagerService(List<QuestionService<?>> questionServices) {
         this.questionServices = questionServices
                 .stream()
                 .collect(Collectors.toMap(
@@ -45,20 +44,13 @@ public class QuestionManagerService {
         return questionService.buildQuestion(questionDto);
     }
 
-    public QuestionStatsDto getQuestionStats(QuestionEntity question) {
-        final var questionService =
-                getQuestionService(question.getQuestionType());
-
-        return questionService.getQuestionStats(question);
-    }
-
 
     // Safe if service type is overridden correctly
     @SuppressWarnings("unchecked")
-    private QuestionService<QuestionEntity, QuestionDto> getQuestionService(
+    private QuestionService<QuestionDto> getQuestionService(
             QuestionType type
     ) {
-        return (QuestionService<QuestionEntity, QuestionDto>)
+        return (QuestionService<QuestionDto>)
                 this.questionServices.get(type);
     }
 

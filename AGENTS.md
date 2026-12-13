@@ -19,6 +19,7 @@ AI-assisted quiz generation REST API. Spring Boot 4.1 / Java 25, Gradle, Postgre
 ## Code style
 
 - Lombok everywhere: `@RequiredArgsConstructor` + `final` fields for DI (never `@Autowired`); `@Value @Builder(toBuilder = true) @Jacksonized` for DTOs; `@Getter/@Setter` on entities.
+- DTOs and persistence entities are always separate types. DTOs (`web.dtos`) are immutable (`@Value`/record) and carry the jakarta validation annotations; entities (`dao.entities`, including `@Embeddable` value objects) are mutable and carry no validation annotations. Never reuse an entity or embeddable as a request/response DTO — convert through a mapper (e.g. `FullName` entity <-> `FullNameDto`).
 - Declare locals `final`; prefer streams and fluent chaining, breaking chains one method call per line (see `QuizService`).
 - Controllers, advices, and mappers' generated impls are internal — keep classes package-private unless a bean must be shared.
 - Annotate endpoints with `@Operation(security = { @SecurityRequirement(name = "bearer-key") })`.

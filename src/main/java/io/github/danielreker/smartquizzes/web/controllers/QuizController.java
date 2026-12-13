@@ -1,7 +1,9 @@
 package io.github.danielreker.smartquizzes.web.controllers;
 
 import io.github.danielreker.smartquizzes.services.QuizService;
+import io.github.danielreker.smartquizzes.services.QuizStatsService;
 import io.github.danielreker.smartquizzes.web.dtos.*;
+import io.github.danielreker.smartquizzes.web.dtos.stats.QuizStatsResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
@@ -18,6 +20,8 @@ import java.util.UUID;
 class QuizController {
 
     private final QuizService quizService;
+
+    private final QuizStatsService quizStatsService;
 
 
     @Operation(security = { @SecurityRequirement(name = "bearer-key") })
@@ -120,10 +124,11 @@ class QuizController {
 
     @Operation(security = { @SecurityRequirement(name = "bearer-key") })
     @GetMapping("/{quizId}/stats")
-    public ResponseEntity<StatsResponse> getStats(
+    public ResponseEntity<QuizStatsResponse> getQuizStats(
             @PathVariable UUID quizId
     ) {
-        final StatsResponse response = quizService.getStats(quizId);
+        final QuizStatsResponse response = quizStatsService
+                .getQuizStats(quizId);
 
         return ResponseEntity
                 .ok(response);

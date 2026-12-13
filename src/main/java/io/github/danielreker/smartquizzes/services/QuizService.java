@@ -3,7 +3,6 @@ package io.github.danielreker.smartquizzes.services;
 import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizEntity;
 import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizStatus;
 import io.github.danielreker.smartquizzes.dao.repositories.QuizRepository;
-import io.github.danielreker.smartquizzes.dao.repositories.SubmissionRepository;
 import io.github.danielreker.smartquizzes.mappers.QuestionMapper;
 import io.github.danielreker.smartquizzes.mappers.QuizMapper;
 import io.github.danielreker.smartquizzes.model.exceptions.InvalidQuizStatusException;
@@ -26,8 +25,6 @@ import java.util.UUID;
 public class QuizService {
 
     private final QuizRepository quizRepository;
-
-    private final SubmissionRepository submissionRepository;
 
     private final QuizMapper quizMapper;
 
@@ -153,24 +150,6 @@ public class QuizService {
             UUID quizId
     ) {
         return submissionService.createSubmission(quizId);
-    }
-
-    @PreAuthorize("hasRole('ROLE_ADMIN') or @quizSecurityService.isUserQuizOwner(authentication.principal.id, #quizId)")
-    public StatsResponse getStats(UUID quizId) {
-        final QuizEntity quizEntity = findQuizEntityById(quizId);
-
-        final Long submissionsCount = submissionRepository
-                .countByQuizId(quizId);
-
-        return StatsResponse
-                .builder()
-                .submissionsCount(submissionsCount)
-                .stats(quizEntity
-                        .getQuestions()
-                        .stream()
-                        .map(questionManagerService::getQuestionStats)
-                        .toList())
-                .build();
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') or @quizSecurityService.isUserQuizOwner(authentication.principal.id, #quizId)")

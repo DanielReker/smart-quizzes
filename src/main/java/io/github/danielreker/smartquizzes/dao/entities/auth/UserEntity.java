@@ -34,6 +34,9 @@ public class UserEntity extends BaseEntity {
     @CollectionTable(name = "user_role", joinColumns = @JoinColumn(name = "user_id"))
     private List<UserRole> roles = new ArrayList<>();
 
+    @Embedded
+    private FullName fullName;
+
     @Column(name = "login", columnDefinition = "varchar(255)", unique = true)
     private String login;
 

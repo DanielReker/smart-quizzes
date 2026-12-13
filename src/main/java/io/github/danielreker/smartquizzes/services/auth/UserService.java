@@ -51,14 +51,20 @@ public class UserService {
         validateUserPassword(request.getCurrentPassword(), userEntity.getPasswordHash());
 
         if (userEntity.getPasswordHash() == null &&
-                (request.getNewPassword() == null || request.getNewLogin() == null)) {
+                (request.getNewPassword() == null ||
+                        request.getNewLogin() == null ||
+                        request.getFullName() == null)) {
 
-            throw new IllegalArgumentException("To register you must provide both login and password");
+            throw new IllegalArgumentException("To register you must provide login, password and full name");
         }
 
         if (userEntity.getPasswordHash() == null) {
             userEntity.getRoles().clear();
             userEntity.getRoles().add(REGISTERED);
+        }
+
+        if (request.getFullName() != null) {
+            userEntity.setFullName(userMapper.toEntity(request.getFullName()));
         }
 
         if (request.getNewPassword() != null) {

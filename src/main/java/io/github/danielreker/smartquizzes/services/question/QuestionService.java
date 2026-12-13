@@ -7,7 +7,6 @@ import io.github.danielreker.smartquizzes.mappers.HintMapper;
 import io.github.danielreker.smartquizzes.mappers.QuestionMapper;
 import io.github.danielreker.smartquizzes.model.QuestionType;
 import io.github.danielreker.smartquizzes.web.dtos.questions.QuestionDto;
-import io.github.danielreker.smartquizzes.web.dtos.stats.QuestionStatsDto;
 import lombok.RequiredArgsConstructor;
 
 import java.math.BigDecimal;
@@ -18,7 +17,6 @@ import java.util.stream.IntStream;
 
 @RequiredArgsConstructor
 public abstract class QuestionService<
-        Q_ENTITY extends QuestionEntity,
         Q_DTO extends QuestionDto
         > {
 
@@ -94,7 +92,5 @@ public abstract class QuestionService<
     }
 
     protected abstract QuestionEntity buildConcreteQuestion(Q_DTO questionDto);
-
-    public abstract QuestionStatsDto getQuestionStats(Q_ENTITY question);
 
 }

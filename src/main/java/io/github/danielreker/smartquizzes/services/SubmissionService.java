@@ -21,6 +21,7 @@ import io.github.danielreker.smartquizzes.model.exceptions.MaxAttemptsExceededEx
 import io.github.danielreker.smartquizzes.web.dtos.AnswersSubmitRequest;
 import io.github.danielreker.smartquizzes.web.dtos.RevealHintRequest;
 import io.github.danielreker.smartquizzes.web.dtos.SubmissionResponse;
+import io.github.danielreker.smartquizzes.web.dtos.SubmissionsResponse;
 import io.github.danielreker.smartquizzes.web.dtos.answers.AnswerResponse;
 import io.github.danielreker.smartquizzes.web.dtos.answersubmitrequests.AnswerSubmitRequest;
 import io.github.danielreker.smartquizzes.web.dtos.questions.HintDto;
@@ -115,6 +116,41 @@ public class SubmissionService {
         final SubmissionEntity submission = findSubmissionById(submissionId);
 
         return buildSubmissionResponse(submission);
+    }
+
+    @PreAuthorize("hasRole('ROLE_ADMIN') or @quizSecurityService.isUserQuizOwner(authentication.principal.id, #quizId) or authentication.principal.id == #userId")
+    @Transactional(readOnly = true)
+    public SubmissionsResponse getUserSubmissions(UUID userId, UUID quizId) {
+        if (!quizRepository.existsById(quizId)) {
+            throw new EntityNotFoundException("Quiz with id " + quizId + " not found");
+        }
+
+        final List<SubmissionEntity> submissions = submissionRepository
+                .findByOwnerIdAndQuizIdOrderByStartedAtAsc(userId, quizId);
+
+        final UUID bestSubmissionId = submissions
+                .stream()
+                .filter(SubmissionService::isAllAnswersScored)
+                .max(Comparator.comparing(SubmissionService::calculateTotalScore))
+                .map(SubmissionEntity::getId)
+                .orElse(null);
+
+        return SubmissionsResponse
+                .builder()
+                .bestSubmissionId(bestSubmissionId)
+                .submissions(submissions
+                        .stream()
+                        .map(this::buildSubmissionResponse)
+                        .toList())
+                .build();
+    }
+
+    private static BigDecimal calculateTotalScore(SubmissionEntity submission) {
+        return submission
+                .getAnswers()
+                .stream()
+                .map(AnswerEntity::getScore)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') or @submissionSecurityService.isSubmissionOwner(authentication.principal.id, #submissionId)")

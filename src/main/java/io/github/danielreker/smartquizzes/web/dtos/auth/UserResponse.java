@@ -24,7 +24,10 @@ public record UserResponse(
         List<@NotNull @Valid UserRole> roles,
 
         @NotNull
-        Boolean isRegistered
+        Boolean isRegistered,
+
+        @Nullable
+        FullNameDto fullName
 
 ) {
 }

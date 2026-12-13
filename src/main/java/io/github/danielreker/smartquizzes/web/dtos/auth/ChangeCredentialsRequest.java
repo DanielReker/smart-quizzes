@@ -1,6 +1,7 @@
 package io.github.danielreker.smartquizzes.web.dtos.auth;
 
 import jakarta.annotation.Nullable;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
@@ -22,5 +23,9 @@ public class ChangeCredentialsRequest {
     @Nullable
     @Size(min = 6)
     String newPassword;
+
+    @Nullable
+    @Valid
+    FullNameDto fullName;
 
 }

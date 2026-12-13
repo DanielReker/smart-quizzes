@@ -4,6 +4,7 @@ import io.github.danielreker.smartquizzes.services.SubmissionService;
 import io.github.danielreker.smartquizzes.web.dtos.AnswersSubmitRequest;
 import io.github.danielreker.smartquizzes.web.dtos.RevealHintRequest;
 import io.github.danielreker.smartquizzes.web.dtos.SubmissionResponse;
+import io.github.danielreker.smartquizzes.web.dtos.SubmissionsResponse;
 import io.github.danielreker.smartquizzes.web.dtos.questions.HintDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -21,6 +22,19 @@ class SubmissionController {
 
     private final SubmissionService submissionService;
 
+
+    @Operation(security = { @SecurityRequirement(name = "bearer-key") })
+    @GetMapping
+    public ResponseEntity<SubmissionsResponse> getUserSubmissions(
+            @RequestParam UUID userId,
+            @RequestParam UUID quizId
+    ) {
+        final SubmissionsResponse response = submissionService
+                .getUserSubmissions(userId, quizId);
+
+        return ResponseEntity
+                .ok(response);
+    }
 
     @Operation(security = { @SecurityRequirement(name = "bearer-key") })
     @GetMapping("/{submissionId}")

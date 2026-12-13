@@ -114,6 +114,9 @@ CREATE TABLE users
     created_date  TIMESTAMP WITH TIME ZONE NOT NULL,
     login         VARCHAR(255),
     password_hash VARCHAR(255),
+    first_name    VARCHAR(255),
+    last_name     VARCHAR(255),
+    patronymic    VARCHAR(255),
     CONSTRAINT pk_users PRIMARY KEY (id)
 );
 
