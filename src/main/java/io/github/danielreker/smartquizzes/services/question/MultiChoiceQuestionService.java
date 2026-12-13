@@ -46,6 +46,8 @@ public class MultiChoiceQuestionService
                 .peek(choice -> choice.setQuestion(question))
                 .toList());
 
+        validateChoicesIsCorrectNotNull(question.getPossibleChoices());
+
         return question;
     }
 

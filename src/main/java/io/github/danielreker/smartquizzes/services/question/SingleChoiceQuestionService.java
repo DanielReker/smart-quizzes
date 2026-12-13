@@ -1,6 +1,5 @@
 package io.github.danielreker.smartquizzes.services.question;
 
-import io.github.danielreker.smartquizzes.dao.entities.questions.ChoiceEntity;
 import io.github.danielreker.smartquizzes.dao.entities.questions.SingleChoiceQuestionEntity;
 import io.github.danielreker.smartquizzes.dao.repositories.answers.SingleChoiceAnswerRepository;
 import io.github.danielreker.smartquizzes.mappers.ChoiceMapper;
@@ -47,6 +46,7 @@ public class SingleChoiceQuestionService
                 .peek(choice -> choice.setQuestion(question))
                 .toList());
 
+        validateChoicesIsCorrectNotNull(question.getPossibleChoices());
         validateCorrectChoicesNumber(question);
 
         return question;
@@ -56,7 +56,7 @@ public class SingleChoiceQuestionService
         final long correctChoicesNumber = questionEntity
                 .getPossibleChoices()
                 .stream()
-                .filter(ChoiceEntity::getIsCorrect)
+                .filter(choice -> Boolean.TRUE.equals(choice.getIsCorrect()))
                 .count();
 
         if (correctChoicesNumber != 1) {

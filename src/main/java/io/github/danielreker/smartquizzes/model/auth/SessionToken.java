@@ -28,7 +28,7 @@ public class SessionToken {
         final Matcher matcher = RAW_TOKEN_PATTERN
                 .matcher(rawToken);
 
-        if (!matcher.find() && matcher.groupCount() == 2) {
+        if (!matcher.find()) {
             throw new IllegalArgumentException("Invalid raw session token, should be in format: '<tokenId>.<token>'");
         }
 

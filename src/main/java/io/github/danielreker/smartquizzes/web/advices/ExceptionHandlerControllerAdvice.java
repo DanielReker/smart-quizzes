@@ -1,9 +1,6 @@
 package io.github.danielreker.smartquizzes.web.advices;
 
-import io.github.danielreker.smartquizzes.model.exceptions.AnswerValidationException;
-import io.github.danielreker.smartquizzes.model.exceptions.InvalidPasswordException;
-import io.github.danielreker.smartquizzes.model.exceptions.InvalidQuizStatusException;
-import io.github.danielreker.smartquizzes.model.exceptions.InvalidSubmissionStatusException;
+import io.github.danielreker.smartquizzes.model.exceptions.*;
 import io.github.danielreker.smartquizzes.web.dtos.ErrorDto;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -39,6 +36,12 @@ class ExceptionHandlerControllerAdvice {
         return new ErrorDto(e.getMessage());
     }
 
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(MaxAttemptsExceededException.class)
+    ErrorDto handleMaxAttemptsExceededException(MaxAttemptsExceededException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     @ExceptionHandler(InvalidPasswordException.class)
     ErrorDto handleInvalidPasswordException(InvalidPasswordException e) {
@@ -48,6 +51,12 @@ class ExceptionHandlerControllerAdvice {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ErrorDto handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(IllegalArgumentException.class)
+    ErrorDto handleIllegalArgumentException(IllegalArgumentException e) {
         return new ErrorDto(e.getMessage());
     }
 

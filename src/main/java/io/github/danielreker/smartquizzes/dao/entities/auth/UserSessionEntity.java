@@ -18,13 +18,13 @@ import java.util.UUID;
 @EntityListeners(AuditingEntityListener.class)
 public class UserSessionEntity extends BaseEntity {
 
-    @Column(name = "created_date", nullable = false)
+    @Column(name = "created_date", columnDefinition = "timestamptz", nullable = false)
     private Instant createdDate;
 
-    @Column(name = "expiry_date", nullable = false)
+    @Column(name = "expiry_date", columnDefinition = "timestamptz", nullable = false)
     private Instant expiryDate;
 
-    @Column(name = "token_id", columnDefinition = "uuid", nullable = false)
+    @Column(name = "token_id", columnDefinition = "uuid", nullable = false, unique = true)
     private UUID tokenId;
 
     @Column(name = "token_hash", columnDefinition = "varchar(255)", nullable = false)

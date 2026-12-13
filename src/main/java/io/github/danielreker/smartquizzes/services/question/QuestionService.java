@@ -1,5 +1,6 @@
 package io.github.danielreker.smartquizzes.services.question;
 
+import io.github.danielreker.smartquizzes.dao.entities.questions.ChoiceEntity;
 import io.github.danielreker.smartquizzes.dao.entities.questions.HintEntity;
 import io.github.danielreker.smartquizzes.dao.entities.questions.QuestionEntity;
 import io.github.danielreker.smartquizzes.mappers.HintMapper;
@@ -76,6 +77,18 @@ public abstract class QuestionService<
         if (!isOrderValid) {
             throw new IllegalArgumentException(
                     "Hint orders should start from 0 and have +1 step, like: 0, 1, 2, ..."
+            );
+        }
+    }
+
+    protected void validateChoicesIsCorrectNotNull(List<ChoiceEntity> choices) {
+        final boolean allIsCorrectSpecified = choices
+                .stream()
+                .allMatch(choice -> choice.getIsCorrect() != null);
+
+        if (!allIsCorrectSpecified) {
+            throw new IllegalArgumentException(
+                    getQuestionType().getName() + " question must have isCorrect specified for every choice"
             );
         }
     }

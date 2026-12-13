@@ -36,9 +36,6 @@ public abstract class QuestionEntity extends BaseEntity {
     @Column(name = "position", columnDefinition = "int4", nullable = false)
     private Integer position;
 
-    @Column(name = "is_required", columnDefinition = "boolean", nullable = false)
-    private Boolean isRequired;
-
     @Column(name = "max_score", columnDefinition = "numeric(10,3)", nullable = false, precision = 10, scale = 3)
     private BigDecimal maxScore;
 

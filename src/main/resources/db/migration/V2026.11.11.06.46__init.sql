@@ -51,7 +51,6 @@ CREATE TABLE question
     name                  VARCHAR(255)   NOT NULL,
     description           TEXT,
     position              INTEGER        NOT NULL,
-    is_required           BOOLEAN        NOT NULL,
     max_score             numeric(10, 3) NOT NULL,
     max_length            INTEGER,
     sample_correct_answer TEXT,
@@ -98,13 +97,13 @@ CREATE TABLE user_role
 
 CREATE TABLE user_session
 (
-    id           UUID                        NOT NULL,
-    version      INTEGER                     NOT NULL,
-    created_date TIMESTAMP(6) WITH TIME ZONE NOT NULL,
-    expiry_date  TIMESTAMP(6) WITH TIME ZONE NOT NULL,
-    token_id     UUID                        NOT NULL,
-    token_hash   VARCHAR(255)                NOT NULL,
-    user_id      UUID                        NOT NULL,
+    id           UUID                     NOT NULL,
+    version      INTEGER                  NOT NULL,
+    created_date TIMESTAMP WITH TIME ZONE NOT NULL,
+    expiry_date  TIMESTAMP WITH TIME ZONE NOT NULL,
+    token_id     UUID                     NOT NULL,
+    token_hash   VARCHAR(255)             NOT NULL,
+    user_id      UUID                     NOT NULL,
     CONSTRAINT pk_user_session PRIMARY KEY (id)
 );
 
@@ -117,6 +116,9 @@ CREATE TABLE users
     password_hash VARCHAR(255),
     CONSTRAINT pk_users PRIMARY KEY (id)
 );
+
+ALTER TABLE user_session
+    ADD CONSTRAINT uc_user_session_token UNIQUE (token_id);
 
 ALTER TABLE users
     ADD CONSTRAINT uc_users_login UNIQUE (login);

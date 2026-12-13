@@ -66,6 +66,15 @@ public class UserService {
         }
 
         if (request.getNewLogin() != null) {
+            final boolean loginTaken = userRepository
+                    .findByLogin(request.getNewLogin())
+                    .filter(existing -> !existing.getId().equals(userEntity.getId()))
+                    .isPresent();
+
+            if (loginTaken) {
+                throw new IllegalArgumentException("Login is already taken");
+            }
+
             userEntity.setLogin(request.getNewLogin());
         }
     }
@@ -97,10 +106,6 @@ public class UserService {
 
     public void logoutEverywhere(AuthenticatedUser user) {
         userSessionService.deleteAllSessionsByUserId(user.getId());
-    }
-
-    public UserEntity getUserReference(AuthenticatedUser user) {
-        return userRepository.getReferenceById(user.getId());
     }
 
     public UserResponse getUser(AuthenticatedUser user) {

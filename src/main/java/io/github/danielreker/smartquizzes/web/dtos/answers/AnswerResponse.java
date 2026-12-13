@@ -65,7 +65,7 @@ public abstract class AnswerResponse
     private final AnswerStatus status;
 
     @NotNull
-    List<@NotNull @Valid HintDto> revealedHints;
+    private final List<@NotNull @Valid HintDto> revealedHints;
 
     @NotNull
     private final List<@NotNull BigDecimal> nextHintsPenalties;

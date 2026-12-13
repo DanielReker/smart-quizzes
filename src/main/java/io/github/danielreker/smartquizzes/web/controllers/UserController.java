@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -28,7 +29,8 @@ class UserController {
                 userService.createUser();
 
         return ResponseEntity
-                .ok(response);
+                .status(HttpStatus.CREATED)
+                .body(response);
     }
 
     @Operation(security = { @SecurityRequirement(name = "bearer-key") })

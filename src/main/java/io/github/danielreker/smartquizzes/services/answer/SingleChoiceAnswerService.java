@@ -65,7 +65,7 @@ public class SingleChoiceAnswerService
                 .findFirst()
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Could not find choice with id " + answerSubmitRequest.getSelectedChoiceId() +
-                                " in answer with id " + answerEntity.getId()
+                                " in question with id " + answerEntity.getQuestion().getId()
                 ));
         answerEntity.setSelectedChoice(choice);
     }

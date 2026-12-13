@@ -17,6 +17,7 @@ import io.github.danielreker.smartquizzes.mappers.SubmissionMapper;
 import io.github.danielreker.smartquizzes.model.auth.AuthenticatedUser;
 import io.github.danielreker.smartquizzes.model.exceptions.InvalidQuizStatusException;
 import io.github.danielreker.smartquizzes.model.exceptions.InvalidSubmissionStatusException;
+import io.github.danielreker.smartquizzes.model.exceptions.MaxAttemptsExceededException;
 import io.github.danielreker.smartquizzes.web.dtos.AnswersSubmitRequest;
 import io.github.danielreker.smartquizzes.web.dtos.RevealHintRequest;
 import io.github.danielreker.smartquizzes.web.dtos.SubmissionResponse;
@@ -79,7 +80,7 @@ public class SubmissionService {
         if (currentUser.isPresent() && quiz.getMaxAttempts() != null) {
             final Long attemptsCount = submissionRepository.countByOwnerIdAndQuizId(currentUser.get().getId(), quizId);
             if (attemptsCount >= quiz.getMaxAttempts()) {
-                throw new IllegalStateException("Max submission attempts exceeded: " + quiz.getMaxAttempts());
+                throw new MaxAttemptsExceededException("Max submission attempts exceeded: " + quiz.getMaxAttempts());
             }
         }
 
@@ -132,8 +133,32 @@ public class SubmissionService {
             );
         }
 
-        final Map<UUID, AnswerSubmitRequest> answerIdToSubmitRequest = request
+        final List<AnswerSubmitRequest> answerSubmitRequests = request.getAnswers();
+
+        final Set<UUID> submittedAnswerIds = answerSubmitRequests
+                .stream()
+                .map(AnswerSubmitRequest::getAnswerId)
+                .collect(Collectors.toSet());
+
+        if (submittedAnswerIds.size() != answerSubmitRequests.size()) {
+            throw new IllegalArgumentException(
+                    "Submit request must not contain duplicate answer ids"
+            );
+        }
+
+        final Set<UUID> submissionAnswerIds = submission
                 .getAnswers()
+                .stream()
+                .map(AnswerEntity::getId)
+                .collect(Collectors.toSet());
+
+        if (!submissionAnswerIds.containsAll(submittedAnswerIds)) {
+            throw new IllegalArgumentException(
+                    "Submit request contains answers that do not belong to the submission"
+            );
+        }
+
+        final Map<UUID, AnswerSubmitRequest> answerIdToSubmitRequest = answerSubmitRequests
                 .stream()
                 .collect(Collectors.toMap(
                         AnswerSubmitRequest::getAnswerId,

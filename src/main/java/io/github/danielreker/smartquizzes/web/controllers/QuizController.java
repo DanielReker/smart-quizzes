@@ -42,7 +42,7 @@ class QuizController {
                 .updateQuiz(quizId, request);
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .status(HttpStatus.OK)
                 .body(response);
     }
 

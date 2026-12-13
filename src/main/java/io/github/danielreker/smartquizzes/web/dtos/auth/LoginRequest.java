@@ -1,7 +1,7 @@
 package io.github.danielreker.smartquizzes.web.dtos.auth;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
-import lombok.NonNull;
 import lombok.Value;
 import lombok.extern.jackson.Jacksonized;
 
@@ -10,7 +10,7 @@ import lombok.extern.jackson.Jacksonized;
 @Jacksonized
 public class LoginRequest {
 
-    @NonNull
+    @NotNull
     String password;
 
 }

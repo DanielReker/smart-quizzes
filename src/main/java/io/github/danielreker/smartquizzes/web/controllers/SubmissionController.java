@@ -17,7 +17,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/submissions")
-public class SubmissionController {
+class SubmissionController {
 
     private final SubmissionService submissionService;
 

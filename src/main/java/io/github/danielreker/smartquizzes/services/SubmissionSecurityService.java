@@ -19,7 +19,7 @@ public class SubmissionSecurityService {
     }
 
     public boolean canAccessSubmission(UUID userId, UUID submissionId) {
-        return isSubmissionOwner(submissionId, userId)
+        return isSubmissionOwner(userId, submissionId)
                 || submissionRepository.existsByIdAndQuizOwnerId(submissionId, userId);
     }
 

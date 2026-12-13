@@ -51,9 +51,6 @@ public abstract class QuestionDto {
     private final String description;
 
     @NotNull
-    private final Boolean isRequired;
-
-    @NotNull
     @Min(0)
     private final Integer position;
 

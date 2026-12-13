@@ -73,7 +73,7 @@ public class MultiChoiceAnswerService
                         .findFirst()
                         .orElseThrow(() -> new EntityNotFoundException(
                                 "Couldn't find choice with id " + selectedChoiceId +
-                                        " in answer with id " + answerEntity.getId()
+                                        " in question with id " + answerEntity.getQuestion().getId()
                         )))
                 .toList();
         answerEntity.getSelectedChoices().clear();
