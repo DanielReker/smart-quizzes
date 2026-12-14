@@ -36,6 +36,7 @@ public interface QuizMapper {
     QuizResponse toResponse(QuizEntity entity);
 
     @Mapping(target = "numberOfQuestions", ignore = true)
+    @Mapping(target = "maxTotalScore", ignore = true)
     ShortQuizResponse toShortResponse(QuizEntity entity);
 
 }

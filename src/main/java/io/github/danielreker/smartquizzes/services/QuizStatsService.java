@@ -46,15 +46,11 @@ public class QuizStatsService {
         final List<SubmissionEntity> submissions = submissionRepository
                 .findByQuizIdOrderByStartedAtAsc(quizId);
 
-        final BigDecimal maxTotalScore = quiz
-                .getQuestions()
-                .stream()
-                .map(QuestionEntity::getMaxScore)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
         return QuizStatsResponse
                 .builder()
-                .userStats(buildUserStats(submissions, maxTotalScore))
+                .userStats(buildUserStats(
+                        submissions, quizService.getMaxTotalScore(quiz)
+                ))
                 .questionStats(buildQuestionStats(quiz, submissions))
                 .overallStats(buildOverallStats(submissions))
                 .build();

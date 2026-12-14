@@ -1,5 +1,6 @@
 package io.github.danielreker.smartquizzes.services;
 
+import io.github.danielreker.smartquizzes.dao.entities.questions.QuestionEntity;
 import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizEntity;
 import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizStatus;
 import io.github.danielreker.smartquizzes.dao.repositories.QuizRepository;
@@ -15,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -196,6 +198,18 @@ public class QuizService {
                 .toShortResponse(quizEntity)
                 .toBuilder()
                 .numberOfQuestions(quizEntity.getQuestions().size())
+                .maxTotalScore(getMaxTotalScore(quizEntity))
                 .build();
     }
+
+    public BigDecimal getMaxTotalScore(
+            QuizEntity quizEntity
+    ) {
+        return quizEntity
+                .getQuestions()
+                .stream()
+                .map(QuestionEntity::getMaxScore)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
 }

@@ -10,6 +10,7 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.hibernate.validator.constraints.time.DurationMin;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -47,7 +48,10 @@ public record ShortQuizResponse(
     Integer maxAttempts,
 
     @NotNull
-    Integer numberOfQuestions
+    Integer numberOfQuestions,
+
+    @NotNull
+    BigDecimal maxTotalScore
 
 ) {
 }
