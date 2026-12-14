@@ -2,6 +2,7 @@ package io.github.danielreker.smartquizzes.web.controllers;
 
 import io.github.danielreker.smartquizzes.services.QuizService;
 import io.github.danielreker.smartquizzes.services.QuizStatsService;
+import io.github.danielreker.smartquizzes.services.SubmissionService;
 import io.github.danielreker.smartquizzes.web.dtos.*;
 import io.github.danielreker.smartquizzes.web.dtos.stats.QuizStatsResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +23,8 @@ class QuizController {
     private final QuizService quizService;
 
     private final QuizStatsService quizStatsService;
+
+    private final SubmissionService submissionService;
 
 
     @Operation(security = { @SecurityRequirement(name = "bearer-key") })
@@ -115,7 +118,7 @@ class QuizController {
             @PathVariable UUID quizId
     ) {
         final SubmissionResponse submissionResponse =
-                quizService.createSubmission(quizId);
+                submissionService.createSubmission(quizId);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)

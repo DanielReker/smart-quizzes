@@ -42,6 +42,12 @@ class ExceptionHandlerControllerAdvice {
         return new ErrorDto(e.getMessage());
     }
 
+    @ResponseStatus(HttpStatus.CONFLICT)
+    @ExceptionHandler(AllHintsRevealedException.class)
+    ErrorDto handleAllHintsRevealedException(AllHintsRevealedException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     @ExceptionHandler(InvalidPasswordException.class)
     ErrorDto handleInvalidPasswordException(InvalidPasswordException e) {

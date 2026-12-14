@@ -1,6 +1,7 @@
 package io.github.danielreker.smartquizzes.services;
 
 import io.github.danielreker.smartquizzes.dao.entities.answers.AnswerEntity;
+import io.github.danielreker.smartquizzes.dao.entities.answers.AnswerStatus;
 import io.github.danielreker.smartquizzes.dao.entities.answers.TextAnswerEntity;
 import io.github.danielreker.smartquizzes.dao.entities.questions.HintEntity;
 import io.github.danielreker.smartquizzes.dao.entities.questions.QuestionEntity;
@@ -25,6 +26,8 @@ public class AnswerScoringService {
 
     private final AnswerManagerService answerManagerService;
 
+    private final SubmissionService submissionService;
+
 
     @Transactional
     public void scoreAnswer(UUID answerId) {
@@ -32,7 +35,7 @@ public class AnswerScoringService {
                 .findById(answerId)
                 .orElse(null);
 
-        if (answer == null || answer.getScoredAt() != null) {
+        if (answer == null || submissionService.getAnswerStatus(answer) == AnswerStatus.SCORED) {
             return;
         }
 

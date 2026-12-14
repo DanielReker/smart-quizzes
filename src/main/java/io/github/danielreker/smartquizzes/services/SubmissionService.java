@@ -10,11 +10,11 @@ import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizEntity;
 import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizStatus;
 import io.github.danielreker.smartquizzes.dao.entities.submission.SubmissionEntity;
 import io.github.danielreker.smartquizzes.dao.entities.submission.SubmissionStatus;
-import io.github.danielreker.smartquizzes.dao.repositories.QuizRepository;
 import io.github.danielreker.smartquizzes.dao.repositories.SubmissionRepository;
 import io.github.danielreker.smartquizzes.mappers.HintMapper;
 import io.github.danielreker.smartquizzes.mappers.SubmissionMapper;
 import io.github.danielreker.smartquizzes.model.auth.AuthenticatedUser;
+import io.github.danielreker.smartquizzes.model.exceptions.AllHintsRevealedException;
 import io.github.danielreker.smartquizzes.model.exceptions.InvalidQuizStatusException;
 import io.github.danielreker.smartquizzes.model.exceptions.InvalidSubmissionStatusException;
 import io.github.danielreker.smartquizzes.model.exceptions.MaxAttemptsExceededException;
@@ -47,12 +47,17 @@ public class SubmissionService {
 
     public static final Duration GRACE_PERIOD = Duration.ofSeconds(5);
 
+    private static final Set<SubmissionStatus> ENDED_STATUSES = Set.of(
+            SubmissionStatus.SCORING,
+            SubmissionStatus.FINISHED
+    );
+
 
     private final SubmissionRepository submissionRepository;
 
     private final SubmissionMapper submissionMapper;
 
-    private final QuizRepository quizRepository;
+    private final QuizService quizService;
 
     private final AnswerManagerService answerManagerService;
 
@@ -63,9 +68,7 @@ public class SubmissionService {
 
     @Transactional
     public SubmissionResponse createSubmission(UUID quizId) {
-        final QuizEntity quiz = quizRepository
-                .findById(quizId)
-                .orElseThrow(() -> new EntityNotFoundException("Quiz with id " + quizId + " not found"));
+        final QuizEntity quiz = quizService.findQuizEntityById(quizId);
 
         if (quiz.getStatus() != QuizStatus.ACTIVE) {
             throw new InvalidQuizStatusException("Can't create submission for non-active quiz, its current status: " + quiz.getStatus());
@@ -121,17 +124,15 @@ public class SubmissionService {
     @PreAuthorize("hasRole('ROLE_ADMIN') or @quizSecurityService.isUserQuizOwner(authentication.principal.id, #quizId) or authentication.principal.id == #userId")
     @Transactional(readOnly = true)
     public SubmissionsResponse getUserSubmissions(UUID userId, UUID quizId) {
-        if (!quizRepository.existsById(quizId)) {
-            throw new EntityNotFoundException("Quiz with id " + quizId + " not found");
-        }
+        quizService.findQuizEntityById(quizId);
 
         final List<SubmissionEntity> submissions = submissionRepository
                 .findByOwnerIdAndQuizIdOrderByStartedAtAsc(userId, quizId);
 
         final UUID bestSubmissionId = submissions
                 .stream()
-                .filter(SubmissionService::isAllAnswersScored)
-                .max(Comparator.comparing(SubmissionService::calculateTotalScore))
+                .filter(this::isSubmissionFinished)
+                .max(Comparator.comparing(this::calculateTotalScore))
                 .map(SubmissionEntity::getId)
                 .orElse(null);
 
@@ -145,14 +146,6 @@ public class SubmissionService {
                 .build();
     }
 
-    private static BigDecimal calculateTotalScore(SubmissionEntity submission) {
-        return submission
-                .getAnswers()
-                .stream()
-                .map(AnswerEntity::getScore)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
     @PreAuthorize("hasRole('ROLE_ADMIN') or @submissionSecurityService.isSubmissionOwner(authentication.principal.id, #submissionId)")
     @Transactional
     public SubmissionResponse submitAnswers(
@@ -161,8 +154,7 @@ public class SubmissionService {
     ) {
         final SubmissionEntity submission = findSubmissionById(submissionId);
 
-        if (List.of(SubmissionStatus.SCORING, SubmissionStatus.FINISHED)
-                .contains(getStatus(submission))) {
+        if (isSubmissionEnded(getStatus(submission))) {
             throw new InvalidSubmissionStatusException(
                     "Cannot submit answer: submission with id " +
                             submission.getId() + " has already ended"
@@ -224,8 +216,7 @@ public class SubmissionService {
     public SubmissionResponse finishSubmission(UUID submissionId) {
         final SubmissionEntity submission = findSubmissionById(submissionId);
 
-        if (List.of(SubmissionStatus.SCORING, SubmissionStatus.FINISHED)
-                .contains(getStatus(submission))) {
+        if (isSubmissionEnded(getStatus(submission))) {
             throw new InvalidSubmissionStatusException(
                     "Cannot finish already finished submission with id " + submission.getId()
             );
@@ -244,9 +235,7 @@ public class SubmissionService {
     ) {
         final SubmissionStatus status = getStatus(submissionEntity);
 
-        final boolean revealCorrectAnswers = List
-                .of(SubmissionStatus.FINISHED, SubmissionStatus.SCORING)
-                .contains(status);
+        final boolean revealCorrectAnswers = isSubmissionEnded(status);
 
         return submissionMapper
                 .toResponse(submissionEntity)
@@ -260,12 +249,8 @@ public class SubmissionService {
                                         answer, getAnswerStatus(answer), revealCorrectAnswers
                                 ))
                         .toList())
-                .score(isAllAnswersScored(submissionEntity) ?
-                        submissionEntity
-                                .getAnswers()
-                                .stream()
-                                .map(AnswerEntity::getScore)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add) :
+                .score(isSubmissionFinished(submissionEntity) ?
+                        calculateTotalScore(submissionEntity) :
                         null)
                 .build();
     }
@@ -284,8 +269,7 @@ public class SubmissionService {
     ) {
         final SubmissionEntity submission = findSubmissionById(submissionId);
 
-        if (List.of(SubmissionStatus.SCORING, SubmissionStatus.FINISHED)
-                .contains(getStatus(submission))) {
+        if (isSubmissionEnded(getStatus(submission))) {
             throw new InvalidSubmissionStatusException(
                     "Cannot reveal hint: submission has already ended"
             );
@@ -312,7 +296,7 @@ public class SubmissionService {
                         .getRevealedHints()
                         .contains(hint))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new AllHintsRevealedException(
                         "All hints for question " + question.getId() +
                                 " were already revealed"
                 ));
@@ -357,14 +341,35 @@ public class SubmissionService {
         return SubmissionStatus.IN_PROCESS;
     }
 
+    private static boolean isSubmissionEnded(
+            SubmissionStatus status
+    ) {
+        return ENDED_STATUSES.contains(status);
+    }
+
+    private boolean isSubmissionFinished(
+            SubmissionEntity submission
+    ) {
+        return getStatus(submission) == SubmissionStatus.FINISHED;
+    }
+
     private static boolean isAllAnswersScored(
             SubmissionEntity submission
     ) {
         return submission
                 .getAnswers()
                 .stream()
-                .allMatch(answer ->
-                        answer.getScoredAt() != null);
+                .allMatch(answer -> answer.getScoredAt() != null);
+    }
+
+    public BigDecimal calculateTotalScore(
+            SubmissionEntity submission
+    ) {
+        return submission
+                .getAnswers()
+                .stream()
+                .map(answer -> answer.getScore() == null ? BigDecimal.ZERO : answer.getScore())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public AnswerStatus getAnswerStatus(
@@ -377,9 +382,7 @@ public class SubmissionService {
         final SubmissionStatus submissionStatus =
                 getStatus(answer.getSubmission());
 
-        final boolean hasSubmissionEnded = List
-                .of(SubmissionStatus.SCORING, SubmissionStatus.FINISHED)
-                .contains(submissionStatus);
+        final boolean hasSubmissionEnded = isSubmissionEnded(submissionStatus);
 
         if (answer.getAnsweredAt() != null) {
             return hasSubmissionEnded ? AnswerStatus.SCORING : AnswerStatus.ANSWERED;
@@ -407,7 +410,7 @@ public class SubmissionService {
                 .getAnswers()
                 .stream()
                 .filter(answer ->
-                        answer.getScoredAt() == null)
+                        getAnswerStatus(answer) != AnswerStatus.SCORED)
                 .forEach(this::scheduleAnswersScoring);
     }
 

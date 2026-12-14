@@ -9,6 +9,7 @@ import io.github.danielreker.smartquizzes.web.dtos.auth.ChangeCredentialsRequest
 import io.github.danielreker.smartquizzes.web.dtos.auth.LoginRequest;
 import io.github.danielreker.smartquizzes.web.dtos.auth.SessionResponse;
 import io.github.danielreker.smartquizzes.web.dtos.auth.UserResponse;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 import static io.github.danielreker.smartquizzes.model.auth.UserRole.ANONYMOUS;
 import static io.github.danielreker.smartquizzes.model.auth.UserRole.REGISTERED;
@@ -43,10 +45,11 @@ public class UserService {
         return userSessionService.createSession(savedUserEntity);
     }
 
-    public void updateCredentials(AuthenticatedUser user, ChangeCredentialsRequest request) {
-        final UserEntity userEntity = userRepository
-                .findById(user.getId())
-                .orElseThrow();
+    public void updateCredentials(
+            AuthenticatedUser user,
+            ChangeCredentialsRequest request
+    ) {
+        final UserEntity userEntity = getUserEntity(user.getId());
 
         validateUserPassword(request.getCurrentPassword(), userEntity.getPasswordHash());
 
@@ -97,7 +100,9 @@ public class UserService {
     public SessionResponse login(String userLogin, @Valid LoginRequest request) {
         final UserEntity userEntity = userRepository
                 .findByLogin(userLogin)
-                .orElseThrow();
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "User with login " + userLogin + " not found"
+                ));
 
         if (!passwordEncoder.matches(request.getPassword(), userEntity.getPasswordHash())) {
             throw new InvalidPasswordException("User %s tried to login with incorrect password".formatted(userLogin));
@@ -115,14 +120,20 @@ public class UserService {
     }
 
     public UserResponse getUser(AuthenticatedUser user) {
-        final UserEntity userEntity = userRepository
-                .findById(user.getId())
-                .orElseThrow();
+        final UserEntity userEntity = getUserEntity(user.getId());
 
         return userMapper
                 .toResponse(userEntity)
                 .toBuilder()
                 .isRegistered(userEntity.getLogin() != null && userEntity.getPasswordHash() != null)
                 .build();
+    }
+
+    private UserEntity getUserEntity(UUID id) {
+        return userRepository
+                .findById(id)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "User with id " + id + " not found"
+                ));
     }
 }

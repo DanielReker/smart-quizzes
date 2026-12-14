@@ -34,8 +34,6 @@ public class QuizService {
 
     private final AiQuestionGeneratorService aiQuestionGeneratorService;
 
-    private final SubmissionService submissionService;
-
 
     public QuizResponse createQuiz(
             QuizCreateRequest request
@@ -144,12 +142,6 @@ public class QuizService {
         quizEntity.setStatus(QuizStatus.FINISHED);
 
         return quizMapper.toResponse(quizRepository.save(quizEntity));
-    }
-
-    public SubmissionResponse createSubmission(
-            UUID quizId
-    ) {
-        return submissionService.createSubmission(quizId);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') or @quizSecurityService.isUserQuizOwner(authentication.principal.id, #quizId)")

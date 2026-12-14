@@ -4,23 +4,21 @@ import io.github.danielreker.smartquizzes.dao.entities.answers.AnswerEntity;
 import io.github.danielreker.smartquizzes.dao.entities.questions.QuestionEntity;
 import io.github.danielreker.smartquizzes.dao.entities.quiz.QuizEntity;
 import io.github.danielreker.smartquizzes.dao.entities.submission.SubmissionEntity;
-import io.github.danielreker.smartquizzes.dao.repositories.QuizRepository;
+import io.github.danielreker.smartquizzes.dao.entities.submission.SubmissionStatus;
 import io.github.danielreker.smartquizzes.dao.repositories.SubmissionRepository;
 import io.github.danielreker.smartquizzes.mappers.UserMapper;
+import io.github.danielreker.smartquizzes.util.StatisticsUtils;
 import io.github.danielreker.smartquizzes.web.dtos.stats.QuizOverallStatsDto;
 import io.github.danielreker.smartquizzes.web.dtos.stats.QuizQuestionStatsDto;
 import io.github.danielreker.smartquizzes.web.dtos.stats.QuizStatsResponse;
 import io.github.danielreker.smartquizzes.web.dtos.stats.QuizUserStatsDto;
-import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Transactional(readOnly = true)
@@ -32,16 +30,18 @@ public class QuizStatsService {
 
     private static final int PERCENT_SCALE = 2;
 
-    private final QuizRepository quizRepository;
+    private final QuizService quizService;
 
     private final SubmissionRepository submissionRepository;
+
+    private final SubmissionService submissionService;
 
     private final UserMapper userMapper;
 
 
     @PreAuthorize("hasRole('ROLE_ADMIN') or @quizSecurityService.isUserQuizOwner(authentication.principal.id, #quizId)")
     public QuizStatsResponse getQuizStats(UUID quizId) {
-        final QuizEntity quiz = findQuizEntityById(quizId);
+        final QuizEntity quiz = quizService.findQuizEntityById(quizId);
 
         final List<SubmissionEntity> submissions = submissionRepository
                 .findByQuizIdOrderByStartedAtAsc(quizId);
@@ -96,8 +96,8 @@ public class QuizStatsService {
     ) {
         final Optional<SubmissionEntity> bestSubmission = userSubmissions
                 .stream()
-                .filter(QuizStatsService::isFullyScored)
-                .max(Comparator.comparing(QuizStatsService::calculateTotalScore));
+                .filter(submission -> submissionService.getStatus(submission) == SubmissionStatus.FINISHED)
+                .max(Comparator.comparing(submissionService::calculateTotalScore));
 
         final QuizUserStatsDto.QuizUserStatsDtoBuilder builder = QuizUserStatsDto
                 .builder()
@@ -109,10 +109,10 @@ public class QuizStatsService {
                         .getFullName()))
                 .attemptsCount((long) userSubmissions.size())
                 .bestSubmissionId(bestSubmission.map(SubmissionEntity::getId).orElse(null))
-                .totalScore(bestSubmission.map(QuizStatsService::calculateTotalScore).orElse(null))
+                .totalScore(bestSubmission.map(submissionService::calculateTotalScore).orElse(null))
                 .totalScorePercent(bestSubmission
-                        .flatMap(submission -> calculatePercent(
-                                calculateTotalScore(submission), maxTotalScore
+                        .flatMap(submission -> StatisticsUtils.percent(
+                                submissionService.calculateTotalScore(submission), maxTotalScore, PERCENT_SCALE
                         ))
                         .orElse(null))
                 .hintsUsedCount(bestSubmission.map(submission ->
@@ -122,11 +122,13 @@ public class QuizStatsService {
             final List<AnswerEntity<?>> answers = submission.getAnswers();
 
             builder
-                    .zeroScoreAnswersPercent(calculateAnswersPercent(answers,
-                            answer -> answer.getScore().compareTo(BigDecimal.ZERO) == 0))
-                    .maxScoreAnswersPercent(calculateAnswersPercent(answers,
+                    .zeroScoreAnswersPercent(StatisticsUtils.matchedPercent(answers,
+                            answer -> answer.getScore().compareTo(BigDecimal.ZERO) == 0,
+                            PERCENT_SCALE).orElse(null))
+                    .maxScoreAnswersPercent(StatisticsUtils.matchedPercent(answers,
                             answer -> answer.getScore()
-                                    .compareTo(answer.getQuestion().getMaxScore()) == 0));
+                                    .compareTo(answer.getQuestion().getMaxScore()) == 0,
+                            PERCENT_SCALE).orElse(null));
         });
 
         return builder.build();
@@ -188,22 +190,19 @@ public class QuizStatsService {
                 .filter(Objects::nonNull)
                 .toList();
 
-        final Optional<BigDecimal> averageScore = calculateAverage(scoredAnswers, SCORE_SCALE);
+        final Optional<BigDecimal> averageScore = StatisticsUtils.average(scoredAnswers, SCORE_SCALE);
 
-        final Optional<BigDecimal> medianScore = calculateMedian(scoredAnswers, SCORE_SCALE);
+        final Optional<BigDecimal> medianScore = StatisticsUtils.median(scoredAnswers, SCORE_SCALE);
 
-        final Optional<BigDecimal> averageHintsUsedCount = submissions.isEmpty() ?
-                Optional.empty() :
-                Optional.of(BigDecimal.valueOf(
-                        submissions
-                                .stream()
-                                .mapToLong(submission -> countQuestionHints(submission, question))
-                                .sum()
-                ).divide(
-                        BigDecimal.valueOf(submissions.size()),
-                        PERCENT_SCALE,
-                        RoundingMode.HALF_UP
-                ));
+        final List<BigDecimal> hintsUsedCounts = submissions
+                .stream()
+                .map(submission -> BigDecimal.valueOf(countQuestionHints(submission, question)))
+                .toList();
+
+        final Optional<BigDecimal> averageHintsUsedCount = StatisticsUtils.average(
+                hintsUsedCounts,
+                PERCENT_SCALE
+        );
 
         return QuizQuestionStatsDto
                 .builder()
@@ -214,16 +213,18 @@ public class QuizStatsService {
                 .averageScore(averageScore.orElse(null))
                 .medianScore(medianScore.orElse(null))
                 .averageScorePercent(averageScore
-                        .flatMap(score -> calculatePercent(score, question.getMaxScore()))
+                        .flatMap(score -> StatisticsUtils.percent(score, question.getMaxScore(), PERCENT_SCALE))
                         .orElse(null))
                 .medianScorePercent(medianScore
-                        .flatMap(score -> calculatePercent(score, question.getMaxScore()))
+                        .flatMap(score -> StatisticsUtils.percent(score, question.getMaxScore(), PERCENT_SCALE))
                         .orElse(null))
                 .averageHintsUsedCount(averageHintsUsedCount.orElse(null))
-                .zeroScoreAnswersPercent(calculateScoredAnswersPercent(
-                        scoredAnswers, score -> score.compareTo(BigDecimal.ZERO) == 0))
-                .maxScoreAnswersPercent(calculateScoredAnswersPercent(
-                        scoredAnswers, score -> score.compareTo(question.getMaxScore()) == 0))
+                .zeroScoreAnswersPercent(StatisticsUtils.matchedPercent(
+                        scoredAnswers, score -> score.compareTo(BigDecimal.ZERO) == 0, PERCENT_SCALE)
+                        .orElse(null))
+                .maxScoreAnswersPercent(StatisticsUtils.matchedPercent(
+                        scoredAnswers, score -> score.compareTo(question.getMaxScore()) == 0, PERCENT_SCALE)
+                        .orElse(null))
                 .build();
     }
 
@@ -244,97 +245,9 @@ public class QuizStatsService {
         return QuizOverallStatsDto
                 .builder()
                 .submissionsCount((long) submissions.size())
-                .averageSubmissionsPerUser(calculateAverage(submissionsPerUser, PERCENT_SCALE).orElse(null))
-                .medianSubmissionsPerUser(calculateMedian(submissionsPerUser, PERCENT_SCALE).orElse(null))
+                .averageSubmissionsPerUser(StatisticsUtils.average(submissionsPerUser, PERCENT_SCALE).orElse(null))
+                .medianSubmissionsPerUser(StatisticsUtils.median(submissionsPerUser, PERCENT_SCALE).orElse(null))
                 .build();
-    }
-
-    private static Optional<BigDecimal> calculateAverage(
-            List<BigDecimal> values,
-            int scale
-    ) {
-        if (values.isEmpty()) {
-            return Optional.empty();
-        }
-
-        return Optional.of(values
-                .stream()
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(values.size()), scale, RoundingMode.HALF_UP));
-    }
-
-    private static Optional<BigDecimal> calculateMedian(
-            List<BigDecimal> values,
-            int scale
-    ) {
-        if (values.isEmpty()) {
-            return Optional.empty();
-        }
-
-        final List<BigDecimal> sorted = values
-                .stream()
-                .sorted()
-                .toList();
-
-        final int middle = sorted.size() / 2;
-
-        if (sorted.size() % 2 == 1) {
-            return Optional.of(sorted.get(middle));
-        }
-
-        return Optional.of(sorted
-                .get(middle - 1)
-                .add(sorted.get(middle))
-                .divide(BigDecimal.valueOf(2), scale, RoundingMode.HALF_UP));
-    }
-
-    private static Optional<BigDecimal> calculatePercent(
-            BigDecimal value,
-            BigDecimal total
-    ) {
-        if (total.compareTo(BigDecimal.ZERO) == 0) {
-            return Optional.empty();
-        }
-
-        return Optional.of(value
-                .multiply(BigDecimal.valueOf(100))
-                .divide(total, PERCENT_SCALE, RoundingMode.HALF_UP));
-    }
-
-    private static BigDecimal calculateAnswersPercent(
-            List<AnswerEntity<?>> answers,
-            Predicate<AnswerEntity<?>> predicate
-    ) {
-        if (answers.isEmpty()) {
-            return null;
-        }
-
-        final long matchedCount = answers
-                .stream()
-                .filter(predicate)
-                .count();
-
-        return BigDecimal.valueOf(matchedCount)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(answers.size()), PERCENT_SCALE, RoundingMode.HALF_UP);
-    }
-
-    private static BigDecimal calculateScoredAnswersPercent(
-            List<BigDecimal> scoredAnswers,
-            Predicate<BigDecimal> predicate
-    ) {
-        if (scoredAnswers.isEmpty()) {
-            return null;
-        }
-
-        final long matchedCount = scoredAnswers
-                .stream()
-                .filter(predicate)
-                .count();
-
-        return BigDecimal.valueOf(matchedCount)
-                .multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(scoredAnswers.size()), PERCENT_SCALE, RoundingMode.HALF_UP);
     }
 
     private static long countQuestionHints(
@@ -346,29 +259,6 @@ public class QuizStatsService {
                 .stream()
                 .filter(hint -> Objects.equals(hint.getQuestion().getId(), question.getId()))
                 .count();
-    }
-
-    private static boolean isFullyScored(SubmissionEntity submission) {
-        return submission
-                .getAnswers()
-                .stream()
-                .allMatch(answer -> answer.getScoredAt() != null);
-    }
-
-    private static BigDecimal calculateTotalScore(SubmissionEntity submission) {
-        return submission
-                .getAnswers()
-                .stream()
-                .map(AnswerEntity::getScore)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    private QuizEntity findQuizEntityById(UUID quizId) {
-        return quizRepository
-                .findById(quizId)
-                .orElseThrow(() -> new EntityNotFoundException(
-                        "Quiz with id " + quizId + " not found"
-                ));
     }
 
 }
