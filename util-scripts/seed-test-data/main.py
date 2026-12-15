@@ -3,7 +3,8 @@
 Нагружает тестовыми данными инстанс smart-quizzes через HTTP API.
 
 Что делает скрипт:
-  1. Регистрирует 1 преподавателя и N учеников с реалистичными ФИО и логинами.
+  1. Логинится в заранее созданного преподавателя и регистрирует N учеников
+     с реалистичными ФИО и логинами.
   2. Создаёт тест «Java Stream API»: 10 вопросов от простых к сложным,
      разные типы (одиночный/множественный выбор, текст), с подсказками.
   3. Прогоняет учеников (параллельно) через 0-3 попытки с реалистичным
@@ -13,7 +14,9 @@
      остальные остаются на автзавершение по истечении таймера.
   4. Печатает логины/пароли всех аккаунтов и краткую сводку.
 
-Требования: запущенный сервер (см. BASE_URL) и Python 3.10+.
+Требования: запущенный сервер (см. BASE_URL), Python 3.10+ и заранее
+созданный аккаунт преподавателя (TEACHER_LOGIN/TEACHER_PASSWORD) с ролью
+TEACHER, выданной вручную в БД.
 Используется только стандартная библиотека, внешних зависимостей нет.
 
 Внимание: каждый запуск создаёт новых пользователей и новый тест,
@@ -41,6 +44,9 @@ BASE_URL = "http://localhost:8080"
 
 # --- Пользователи ---
 STUDENTS_COUNT = 30
+# Логин заранее созданного аккаунта преподавателя; роль TEACHER
+# выдается вручную в БД, скрипт только логинится под ним.
+TEACHER_LOGIN = "teacher"
 TEACHER_PASSWORD = "teacher123"
 STUDENT_PASSWORD = "student123"
 
@@ -721,13 +727,24 @@ def run_student(index: int, total: int, person: Person, quiz_id: str,
 
 
 # =====================================================================
-# Подготовка преподавателя и теста
+# Логин преподавателя и подготовка теста
 # =====================================================================
 
-def create_teacher(names: NameGenerator) -> tuple[Person, str]:
-    person = names.generate()
-    token = register(person.login, TEACHER_PASSWORD, person)
-    return person, token
+def login_teacher() -> tuple[str, str, str]:
+    """Логинится в заранее созданный аккаунт преподавателя.
+
+    Возвращает (логин, ФИО, токен). ФИО берется из профиля, чтобы
+    напечатать его в сводке.
+    """
+    token = api("POST", f"/users/{TEACHER_LOGIN}/sessions",
+                body={"password": TEACHER_PASSWORD})["token"]
+    me = api("GET", "/users/me", token=token)
+    full_name = me.get("fullName")
+    if full_name:
+        name = f"{full_name['lastName']} {full_name['firstName']} {full_name.get('patronymic') or ''}".strip()
+    else:
+        name = "?"
+    return me["login"], name, token
 
 
 def create_quiz(teacher_token: str) -> str:
@@ -775,15 +792,16 @@ def wait_for_scoring(teacher_token: str, results: list[StudentResult], quiz_id: 
     print("Таймаут ожидания оценки, выхожу без ожидания всех попыток.")
 
 
-def print_summary(teacher: Person, quiz_id: str, results: list[StudentResult]) -> None:
+def print_summary(teacher_login: str, teacher_full_name: str,
+                  quiz_id: str, results: list[StudentResult]) -> None:
     registered = [result for result in results if result.registered]
     print("\n" + "=" * 78)
     print("ГОТОВО. Данные для входа:")
     print("=" * 78)
     print(f"\nПреподаватель (создатель теста):")
-    print(f"  логин:     {teacher.login}")
+    print(f"  логин:     {teacher_login}")
     print(f"  пароль:    {TEACHER_PASSWORD}")
-    print(f"  ФИО:       {teacher.full_name}")
+    print(f"  ФИО:       {teacher_full_name}")
     print(f"\nТест: {QUIZ_NAME}  (id: {quiz_id})")
     print(f"Время на прохождение: {TIME_TO_COMPLETE_MINUTES} мин, "
           f"попыток на пользователя: до {QUIZ_MAX_ATTEMPTS}")
@@ -797,7 +815,7 @@ def print_summary(teacher: Person, quiz_id: str, results: list[StudentResult]) -
 
     with open(CREDENTIALS_FILE, "w", encoding="utf-8") as file:
         file.write("Преподаватель\n")
-        file.write(f"{teacher.login}\t{TEACHER_PASSWORD}\t{teacher.full_name}\n")
+        file.write(f"{teacher_login}\t{TEACHER_PASSWORD}\t{teacher_full_name}\n")
         file.write("\nУченики\n")
         for result in registered:
             file.write(f"{result.person.login}\t{STUDENT_PASSWORD}\t{result.person.full_name}\n")
@@ -846,8 +864,8 @@ def main() -> int:
         print(f"Не удалось достучаться до сервера: {error}", file=sys.stderr)
         return 1
 
-    print("Регистрирую преподавателя...")
-    teacher, teacher_token = create_teacher(names)
+    print("Логинюсь в аккаунт преподавателя...")
+    teacher_login, teacher_full_name, teacher_token = login_teacher()
 
     print(f"Создаю тест «{QUIZ_NAME}» ({len(QUESTIONS)} вопросов)...")
     quiz_id = create_quiz(teacher_token)
@@ -877,7 +895,7 @@ def main() -> int:
     if WAIT_FOR_SCORING:
         wait_for_scoring(teacher_token, results, quiz_id)
 
-    print_summary(teacher, quiz_id, results)
+    print_summary(teacher_login, teacher_full_name, quiz_id, results)
     print_leaderboard(teacher_token, quiz_id)
     return 0
 

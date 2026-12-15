@@ -37,6 +37,7 @@ public class QuizService {
     private final AiQuestionGeneratorService aiQuestionGeneratorService;
 
 
+    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_TEACHER')")
     public QuizResponse createQuiz(
             QuizCreateRequest request
     ) {

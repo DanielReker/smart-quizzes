@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static io.github.danielreker.smartquizzes.model.auth.UserRole.ANONYMOUS;
-import static io.github.danielreker.smartquizzes.model.auth.UserRole.REGISTERED;
+import static io.github.danielreker.smartquizzes.model.auth.UserRole.STUDENT;
 
 @RequiredArgsConstructor
 @Service
@@ -63,7 +63,7 @@ public class UserService {
 
         if (userEntity.getPasswordHash() == null) {
             userEntity.getRoles().clear();
-            userEntity.getRoles().add(REGISTERED);
+            userEntity.getRoles().add(STUDENT);
         }
 
         if (request.getFullName() != null) {
