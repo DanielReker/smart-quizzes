@@ -12,11 +12,14 @@ import io.github.danielreker.smartquizzes.web.dtos.auth.UserResponse;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static io.github.danielreker.smartquizzes.model.auth.UserRole.ANONYMOUS;
@@ -127,6 +130,15 @@ public class UserService {
                 .toBuilder()
                 .isRegistered(userEntity.getLogin() != null && userEntity.getPasswordHash() != null)
                 .build();
+    }
+
+    public Optional<AuthenticatedUser> getCurrentUser() {
+        return Optional
+                .ofNullable(SecurityContextHolder.getContext().getAuthentication())
+                .filter(Authentication::isAuthenticated)
+                .map(Authentication::getPrincipal)
+                .filter(AuthenticatedUser.class::isInstance)
+                .map(AuthenticatedUser.class::cast);
     }
 
     private UserEntity getUserEntity(UUID id) {

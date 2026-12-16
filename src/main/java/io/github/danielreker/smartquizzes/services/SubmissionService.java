@@ -14,10 +14,9 @@ import io.github.danielreker.smartquizzes.dao.repositories.SubmissionRepository;
 import io.github.danielreker.smartquizzes.mappers.HintMapper;
 import io.github.danielreker.smartquizzes.mappers.SubmissionMapper;
 import io.github.danielreker.smartquizzes.model.auth.AuthenticatedUser;
-import io.github.danielreker.smartquizzes.model.exceptions.AllHintsRevealedException;
-import io.github.danielreker.smartquizzes.model.exceptions.InvalidQuizStatusException;
-import io.github.danielreker.smartquizzes.model.exceptions.InvalidSubmissionStatusException;
-import io.github.danielreker.smartquizzes.model.exceptions.MaxAttemptsExceededException;
+import io.github.danielreker.smartquizzes.model.auth.UserRole;
+import io.github.danielreker.smartquizzes.model.exceptions.*;
+import io.github.danielreker.smartquizzes.services.auth.UserService;
 import io.github.danielreker.smartquizzes.web.dtos.AnswersSubmitRequest;
 import io.github.danielreker.smartquizzes.web.dtos.RevealHintRequest;
 import io.github.danielreker.smartquizzes.web.dtos.SubmissionResponse;
@@ -29,8 +28,6 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +60,8 @@ public class SubmissionService {
 
     private final HintMapper hintMapper;
 
+    private final UserService userService;
+
     private final ObjectProvider<Scheduler> schedulerProvider;
 
 
@@ -74,15 +73,20 @@ public class SubmissionService {
             throw new InvalidQuizStatusException("Can't create submission for non-active quiz, its current status: " + quiz.getStatus());
         }
 
-        final Optional<AuthenticatedUser> currentUser = Optional
-                .ofNullable(SecurityContextHolder.getContext().getAuthentication())
-                .filter(Authentication::isAuthenticated)
-                .map(Authentication::getPrincipal)
-                .filter(AuthenticatedUser.class::isInstance)
-                .map(AuthenticatedUser.class::cast);
+        final AuthenticatedUser currentUser = userService
+                .getCurrentUser()
+                .orElseThrow(() -> new IllegalStateException(
+                        "No authenticated user in the security context"
+                ));
 
-        if (currentUser.isPresent() && quiz.getMaxAttempts() != null) {
-            final Long attemptsCount = submissionRepository.countByOwnerIdAndQuizId(currentUser.get().getId(), quizId);
+        if (!quiz.getAllowAnonymous() && isAnonymous(currentUser)) {
+            throw new AnonymousNotAllowedException(
+                    "Quiz with id " + quizId + " does not allow anonymous submissions"
+            );
+        }
+
+        if (quiz.getMaxAttempts() != null) {
+            final Long attemptsCount = submissionRepository.countByOwnerIdAndQuizId(currentUser.getId(), quizId);
             if (attemptsCount >= quiz.getMaxAttempts()) {
                 throw new MaxAttemptsExceededException("Max submission attempts exceeded: " + quiz.getMaxAttempts());
             }
@@ -111,6 +115,10 @@ public class SubmissionService {
         }
 
         return buildSubmissionResponse(saved);
+    }
+
+    private static boolean isAnonymous(AuthenticatedUser user) {
+        return user.getRoles().contains(UserRole.ANONYMOUS);
     }
 
     @PreAuthorize("hasRole('ROLE_ADMIN') or @submissionSecurityService.canAccessSubmission(authentication.principal.id, #submissionId)")

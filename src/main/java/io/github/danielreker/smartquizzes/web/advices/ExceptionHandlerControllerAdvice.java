@@ -54,6 +54,12 @@ class ExceptionHandlerControllerAdvice {
         return new ErrorDto(e.getMessage());
     }
 
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    @ExceptionHandler(AnonymousNotAllowedException.class)
+    ErrorDto handleAnonymousNotAllowedException(AnonymousNotAllowedException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ErrorDto handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
