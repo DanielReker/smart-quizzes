@@ -192,6 +192,18 @@ public class QuizService {
                 .build();
     }
 
+    @PreAuthorize("hasRole('ROLE_ADMIN') or authentication.principal.id == #userId")
+    public QuizzesResponse getSubmittedQuizzes(UUID userId) {
+        return QuizzesResponse
+                .builder()
+                .quizzes(quizRepository
+                        .findSubmittedByOwnerId(userId)
+                        .stream()
+                        .map(this::buildShortResponse)
+                        .toList())
+                .build();
+    }
+
     private ShortQuizResponse buildShortResponse(
             QuizEntity quizEntity
     ) {

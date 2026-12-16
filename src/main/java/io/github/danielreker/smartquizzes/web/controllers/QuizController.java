@@ -162,4 +162,16 @@ class QuizController {
                 .ok(response);
     }
 
+    @Operation(security = { @SecurityRequirement(name = "bearer-key") })
+    @GetMapping("/submitted")
+    public ResponseEntity<QuizzesResponse> getSubmittedQuizzes(
+            @RequestParam UUID userId
+    ) {
+        final QuizzesResponse response = quizService
+                .getSubmittedQuizzes(userId);
+
+        return ResponseEntity
+                .ok(response);
+    }
+
 }
