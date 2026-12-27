@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.Length;
 
 @Getter
 @Setter
@@ -20,8 +21,8 @@ public class ChoiceEntity extends BaseEntity {
     @JoinColumn(name = "question_id", nullable = false)
     private QuestionEntity question;
 
-    @Column(name = "name", columnDefinition = "varchar(255)", nullable = false)
-    private String name;
+    @Column(name = "value", columnDefinition = "text", length = Length.LONG32, nullable = false)
+    private String value;
 
     @Column(name = "position", columnDefinition = "int4", nullable = false)
     private Integer position;

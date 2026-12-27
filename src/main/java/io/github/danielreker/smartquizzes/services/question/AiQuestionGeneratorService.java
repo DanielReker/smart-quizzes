@@ -37,13 +37,13 @@ public class AiQuestionGeneratorService {
                 "possibleChoices": [
                     {
                         "id": null,
-                        "name": "Вариант 1", // Markdown не поддерживается, только plain text
+                        "value": "Вариант 1", // Поддерживает rich markdown
                         "position": 0, // позиция варианта ответа в вопросе, используется для сортировки на UI
                         "isCorrect": true // Является ли этот вариант ответа правильным. В single-choice вопросе правильный вариант ответа должен быть ровно 1
                     },
                     {
                         "id": null,
-                        "name": "Вариант 2",
+                        "value": "Вариант 2",
                         "position": 1,
                         "isCorrect": false
                     }
@@ -62,13 +62,13 @@ public class AiQuestionGeneratorService {
                 "possibleChoices": [
                     {
                         "id": null,
-                        "name": "Вариант 1", // Markdown не поддерживается, только plain text
+                        "value": "Вариант 1", // Поддерживает rich markdown
                         "position": 0, // позиция варианта ответа в вопросе, используется для сортировки в UI
                         "isCorrect": true // Является ли этот вариант ответа правильным. В multi-choice вопросе правильных вариантов ответа может быть сколько угодно, в том числе 0
                     },
                     {
                         "id": null,
-                        "name": "Вариант 2",
+                        "value": "Вариант 2",
                         "position": 1,
                         "isCorrect": true
                     }

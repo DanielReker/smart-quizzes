@@ -18,7 +18,7 @@ public class ChoiceDto {
     UUID id;
 
     @NotNull
-    String name;
+    String value;
 
     @NotNull
     @Min(0)
