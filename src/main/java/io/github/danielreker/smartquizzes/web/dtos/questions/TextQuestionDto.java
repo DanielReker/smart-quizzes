@@ -24,6 +24,6 @@ public class TextQuestionDto extends QuestionDto {
     private final Integer maxLength;
 
     @Nullable
-    private final String sampleCorrectAnswer;
+    private final String scoringGuidelines;
 
 }

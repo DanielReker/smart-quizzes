@@ -349,8 +349,8 @@ QUESTIONS: list[dict] = [
         "position": 5,
         "maxScore": 3,
         "maxLength": 500,
-        "sampleCorrectAnswer": (
-            "nums.stream().filter(n -> n % 2 == 0).map(n -> n * n).collect(Collectors.toList())"
+        "scoringGuidelines": (
+            "Эталонный пример правильного ответа: nums.stream().filter(n -> n % 2 == 0).map(n -> n * n).collect(Collectors.toList())"
         ),
         "hints": [
             _hint(0, 0.5, "Начните с nums.stream()."),
@@ -364,8 +364,8 @@ QUESTIONS: list[dict] = [
         "position": 6,
         "maxScore": 3,
         "maxLength": 1000,
-        "sampleCorrectAnswer": (
-            "map применяет функцию к каждому элементу и возвращает поток той же "
+        "scoringGuidelines": (
+            "Эталонный пример правильного ответа: map применяет функцию к каждому элементу и возвращает поток той же "
             "степени вложенности, а flatMap плоский: каждый элемент может породить "
             "поток, и все они объединяются в один. flatMap используют, когда "
             "результат работы функции сам является потоком или вложенной "
@@ -410,8 +410,8 @@ QUESTIONS: list[dict] = [
         "position": 9,
         "maxScore": 4,
         "maxLength": 1000,
-        "sampleCorrectAnswer": (
-            "words.stream().collect(Collectors.groupingBy(w -> w, Collectors.counting()))"
+        "scoringGuidelines": (
+            "Эталонный пример правильного ответа: words.stream().collect(Collectors.groupingBy(w -> w, Collectors.counting()))"
             ".entrySet().stream().max(Map.Entry.comparingByValue())"
             ".map(Map.Entry::getKey).orElse(null)"
         ),

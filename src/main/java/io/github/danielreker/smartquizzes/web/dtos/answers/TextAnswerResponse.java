@@ -27,7 +27,4 @@ public class TextAnswerResponse
     @Nullable
     private final String feedback;
 
-    @Nullable
-    private final String sampleCorrectAnswer;
-
 }

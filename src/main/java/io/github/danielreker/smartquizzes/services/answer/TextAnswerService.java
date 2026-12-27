@@ -14,6 +14,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Optional;
 
 @Service
@@ -21,10 +22,15 @@ public class TextAnswerService
         extends AnswerService<TextQuestionEntity, TextAnswerEntity, TextAnswerResponse, TextAnswerSubmitRequest> {
 
     private static final String SYSTEM_PROMPT = """
-            Ты - проверяющий преподаватель. Твоя задача - объективно оценить текстовый ответ тестируемого на вопрос и дать оценку и фидбек.
+            Ты - проверяющий преподаватель. Твоя задача - объективно оценить текстовый ответ тестируемого \
+            на вопрос и дать оценку и фидбек.
+            
             В ответе обязательно верни:
-            - score: балл от 0.0 до 1.0 включительно (1.0 - совершенно верный ответ, 0.0 - совершенно неверный ответ или бессмыслица).
+            - score: балл от 0.0 до максимального балла включительно (максимальный балл - совершенно верный ответ, \
+            0.0 - совершенно неверный ответ или бессмыслица).
             - feedback: краткий конструктивный комментарий с обоснованием оценки.
+            
+            Максимальный балл указан ниже.
             """;
 
     private final ChatClient chatClient;
@@ -78,11 +84,8 @@ public class TextAnswerService
         return TextAnswerResponse
                 .builder()
                 .value(answerEntity.getValue())
-                .feedback(answerEntity.getFeedback())
-                .sampleCorrectAnswer(revealCorrectAnswers ?
-                        answerEntity
-                                .getQuestion()
-                                .getSampleCorrectAnswer() :
+                .feedback(revealCorrectAnswers ?
+                        answerEntity.getFeedback() :
                         null)
                 .build();
     }
@@ -96,16 +99,37 @@ public class TextAnswerService
         final String answerValue = answerEntity.getValue();
 
         if (answerValue == null || answerValue.isBlank()) {
-            return new EvaluationResult(BigDecimal.ZERO, "Ответ не был предоставлен");
+            return new EvaluationResult(
+                    BigDecimal.ZERO, "Ответ не был предоставлен"
+            );
         }
 
         final StringBuilder promptBuilder = new StringBuilder();
-        promptBuilder.append("Вопрос: ").append(questionEntity.getName()).append("\n");
+        promptBuilder
+                .append("Вопрос: ")
+                .append(questionEntity.getName())
+                .append("\n");
+
         Optional.ofNullable(questionEntity.getDescription())
-                .ifPresent(desc -> promptBuilder.append("Описание вопроса: ").append(desc).append("\n"));
-        Optional.ofNullable(questionEntity.getSampleCorrectAnswer())
-                .ifPresent(sample -> promptBuilder.append("Эталонный правильный ответ: ").append(sample).append("\n"));
-        promptBuilder.append("Ответ тестируемого: ").append(answerValue);
+                .ifPresent(desc -> promptBuilder
+                        .append("Описание вопроса: ")
+                        .append(desc)
+                        .append("\n"));
+
+        promptBuilder
+                .append("Максимальный балл: ")
+                .append(questionEntity.getMaxScore())
+                .append("\n");
+
+        Optional.ofNullable(questionEntity.getScoringGuidelines())
+                .ifPresent(guidelines -> promptBuilder
+                        .append("Правила оценивания: ")
+                        .append(guidelines)
+                        .append("\n"));
+
+        promptBuilder
+                .append("Ответ тестируемого: ")
+                .append(answerValue);
 
         final TextAnswerAiEvaluation aiEvaluation = chatClient
                 .prompt()
@@ -114,16 +138,23 @@ public class TextAnswerService
                 .call()
                 .entity(TextAnswerAiEvaluation.class);
 
-        final BigDecimal score = Optional.ofNullable(aiEvaluation)
+        final BigDecimal normalizedScore = Optional
+                .ofNullable(aiEvaluation)
                 .map(TextAnswerAiEvaluation::score)
-                .map(s -> s.max(BigDecimal.ZERO).min(BigDecimal.ONE))
+                .map(score -> score
+                        .divide(questionEntity.getMaxScore(),
+                                5, RoundingMode.HALF_UP))
+                .map(score -> score
+                        .max(BigDecimal.ZERO)
+                        .min(BigDecimal.ONE))
                 .orElse(BigDecimal.ZERO);
 
-        final String feedback = Optional.ofNullable(aiEvaluation)
+        final String feedback = Optional
+                .ofNullable(aiEvaluation)
                 .map(TextAnswerAiEvaluation::feedback)
                 .orElse(null);
 
-        return new EvaluationResult(score, feedback);
+        return new EvaluationResult(normalizedScore, feedback);
     }
 
     public record TextAnswerAiEvaluation(

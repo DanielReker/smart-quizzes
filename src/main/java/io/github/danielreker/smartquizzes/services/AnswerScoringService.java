@@ -45,7 +45,8 @@ public class AnswerScoringService {
         final BigDecimal hintPenalties = submission
                 .getRevealedHints()
                 .stream()
-                .filter(hint -> Objects.equals(hint.getQuestion().getId(), question.getId()))
+                .filter(hint -> Objects
+                        .equals(hint.getQuestion().getId(), question.getId()))
                 .map(HintEntity::getScorePenalty)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 

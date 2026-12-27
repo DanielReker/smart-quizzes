@@ -41,7 +41,6 @@ public interface AnswerMapper {
     @Mapping(target = "revealedHints", ignore = true)
     @Mapping(target = "questionName", source = "question.name")
     @Mapping(target = "questionDescription", source = "question.description")
-    @Mapping(target = "sampleCorrectAnswer", source = "question.sampleCorrectAnswer")
     @Mapping(target = "nextHintsPenalties", ignore = true)
     TextAnswerResponse toDto(TextAnswerEntity entity);
 

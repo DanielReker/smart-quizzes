@@ -24,7 +24,7 @@ public class TextQuestionEntity extends QuestionEntity {
     @Column(name = "max_length", columnDefinition = "int4")
     private Integer maxLength;
 
-    @Column(name = "sample_correct_answer", columnDefinition = "text", length = Length.LONG32)
-    private String sampleCorrectAnswer;
+    @Column(name = "scoring_guidelines", columnDefinition = "text", length = Length.LONG32)
+    private String scoringGuidelines;
 
 }
